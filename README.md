@@ -28,5 +28,6 @@ should only ever change `sources/`.
 `keys/checksums-release.asc` verifies the GitHub checksums and
 `keys/apt-release.asc` the apt metadata. Compare their fingerprints
 (`gpg --show-keys keys/*.asc`) with <https://brave.com/signing-keys/>. When
-Brave starts signing with a key not in `keys/`, the update job fails until
-the key is added by hand.
+the GitHub checksum still verifies only with `keys/checksums-pre-release.asc`,
+the update job warns and keeps the pinned version. An unrecognized or invalid
+signature fails the job.

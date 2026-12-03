@@ -3,7 +3,8 @@
 
 Run from the repository root with sqv on PATH (`nix run .#update`).
 Exits 0 when already current, when the new release's signed checksum is not
-published yet, or after updating; exits nonzero on any authentication or
+published yet or still has a pre-release signature, or after updating;
+exits nonzero on any other authentication or
 consistency failure. After an update, writes `previous` and `version` to
 $GITHUB_OUTPUT when that is set.
 """
@@ -27,6 +28,7 @@ CHECKSUM = f"sources/{PACKAGE}_{ARCH}.deb.sha256"
 SIGNATURE = CHECKSUM + ".asc"
 APT_KEYS = "keys/apt-release.asc"
 CHECKSUM_KEYS = "keys/checksums-release.asc"
+PRE_RELEASE_KEYS = "keys/checksums-pre-release.asc"
 # The apt metadata has no Valid-Until, so a mirror could replay an old signed
 # snapshot indefinitely. Stable releases have come at most ~12 days apart.
 STALE_AFTER = timedelta(days=21)
@@ -144,7 +146,15 @@ def main():
             return
         raise
 
-    verify(CHECKSUM_KEYS, signature, checksum)
+    try:
+        verify(CHECKSUM_KEYS, signature, checksum)
+    except subprocess.CalledProcessError:
+        # This key can explain a delay, but must never authorize an update.
+        verify(PRE_RELEASE_KEYS, signature, checksum)
+        print(
+            f"::warning::{latest} checksum has a pre-release signature; keeping {current} until release signing"
+        )
+        return
     github_sha256, github_version = parse_checksum(checksum)
     if github_version != latest:
         sys.exit(f"signed checksum names {github_version}, expected {latest}")
